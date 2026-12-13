@@ -3,3 +3,7 @@ server:
     session:
       cookie:
         secure: false
+# Local browser tests create a separate classroom for each run.
+hanbit:
+  catalog:
+    include-extra-classes: true

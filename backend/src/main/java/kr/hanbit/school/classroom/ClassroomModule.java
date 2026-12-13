@@ -7,6 +7,7 @@ import kr.hanbit.school.account.*;
 import kr.hanbit.school.security.AccountPrincipal;
 import kr.hanbit.school.shared.web.*;
 import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.*;
@@ -14,6 +15,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
 public class ClassroomModule {
+  private static final Set<String> HANBIT_GRADES = Set.of("1", "2", "3");
   private final AuthenticationModule auth;
   private final ClassroomRepository classes;
   private final ClassroomTeacherRepository teachers;
@@ -22,6 +24,7 @@ public class ClassroomModule {
   private final SchoolRepository schools;
   private final JoinCodeGenerator codes;
   private final TransactionTemplate writes;
+  private final boolean includeExtraClasses;
 
   public ClassroomModule(
       AuthenticationModule a,
@@ -31,7 +34,9 @@ public class ClassroomModule {
       AccountRepository ac,
       SchoolRepository s,
       JoinCodeGenerator g,
-      PlatformTransactionManager tm) {
+      PlatformTransactionManager tm,
+      @Value("${hanbit.catalog.include-extra-classes:false}") boolean includeExtraClasses) {
+    this.includeExtraClasses = includeExtraClasses;
     auth = a;
     classes = c;
     teachers = t;
@@ -145,7 +150,14 @@ public class ClassroomModule {
 
   public List<ClassroomOption> publicClasses(UUID school) {
     return classes.findBySchoolIdOrderByGradeLabelAscClassNumberAsc(school).stream()
+        .filter(this::visibleToStudents)
         .map(c -> new ClassroomOption(c.getId(), c.getGradeLabel(), c.getClassNumber()))
         .toList();
+  }
+
+  private boolean visibleToStudents(Classroom classroom) {
+    if (classroom.getGradeLabel().startsWith("검증용")) return false;
+    if (includeExtraClasses || !School.HANBIT_ID.equals(classroom.getSchoolId())) return true;
+    return classroom.getClassNumber() == 1 && HANBIT_GRADES.contains(classroom.getGradeLabel());
   }
 }

@@ -7,6 +7,8 @@ import java.util.UUID;
 @Entity
 @Table(name = "schools")
 public class School {
+  public static final UUID HANBIT_ID = UUID.fromString("00000000-0000-4000-8000-000000000001");
+
   @Id
   @Column(name = "id", nullable = false)
   private UUID id;

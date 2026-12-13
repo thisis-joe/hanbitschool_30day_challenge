@@ -44,6 +44,10 @@ docker compose -p hanbit-prod --env-file .env.prod.local -f infra/compose.prod.y
 
 ## 사용 흐름
 
+한빛학교 운영 사이트의 학생 로그인과 회원가입에서는 1·2·3학년의 1반만 선택할 수 있습니다. 관리자는 **우리 학교 학급**에서 각 반의 가입 코드를 확인할 수 있습니다. V9는 없는 학급만 추가하고 새 학급의 시작일을 적용 당일(한국 시간)로 정합니다. 기존 학급의 가입 코드와 시작일, 학생 기록은 유지합니다.
+
+로컬 프로필에서는 브라우저 테스트가 만든 추가 학급도 선택할 수 있습니다. 학년 표시가 `검증용`으로 시작하는 학급은 학생 선택 목록에서 제외합니다.
+
 1. 초기 관리자가 교직원 로그인 화면에 로그인하고 **교사 계정**에서 교사 이름과 아이디를 발급합니다. 초기 비밀번호는 발급 직후 현재 화면에서만 보이며 목록·새로고침으로 복구되지 않습니다.
 2. 교사는 발급 아이디로 로그인하고 초기 비밀번호와 다른 새 비밀번호로 변경합니다. **학급 만들기**에서 학년 표시·반 번호·시작일을 입력하고 가입 코드를 학생에게 알려줍니다.
 3. 학생은 `/signup`에서 학교·학년·반·번호·이름·별명·비밀번호·학급 가입 코드를 입력합니다. 소속과 코드가 일치하면 즉시 가입됩니다.
@@ -59,7 +63,7 @@ docker compose -p hanbit-prod --env-file .env.prod.local -f infra/compose.prod.y
 
 승인 콘텐츠는 `backend/src/main/resources/content/hanbit-v1.json`의 `hanbit-v1`입니다. 30회×5문항, ID 1~150이며 O는 사실(87문항), X는 해석(63문항)입니다. 원본 SHA-256은 `c59de1f6028f4669a41c60c9eee573ae8c4e7ec08c7350036512d2dac638a698`, 정규화 JSON SHA-256은 `775b8cd7314ecfad9f93ad0ced97d4ca956093ae48b148d4fa438959214dfaeb`입니다.
 
-서버는 기동 시 정본 구조·해시를 검증하고 신규 콘텐츠를 한 트랜잭션으로 등록합니다. 같은 버전의 해시가 다르거나 기존 회차·문항이 누락/변조됐거나 정본이 비활성이면 기동이 실패합니다. 기존 내용을 자동 덮어쓰거나 부분 복구하지 않습니다. 스키마는 Flyway V1~V7로 관리하며 JPA는 `ddl-auto=validate`를 사용합니다.
+서버는 기동 시 정본 구조·해시를 검증하고 신규 콘텐츠를 한 트랜잭션으로 등록합니다. 같은 버전의 해시가 다르거나 기존 회차·문항이 누락/변조됐거나 정본이 비활성이면 기동이 실패합니다. 기존 내용을 자동 덮어쓰거나 부분 복구하지 않습니다. 스키마는 Flyway V1~V9로 관리하며 JPA는 `ddl-auto=validate`를 사용합니다.
 
 학생 세션으로 `/api/auth/csrf`에서 CSRF 토큰을 받은 뒤 `/api/student/learning` 아래의 `/status`, `/sessions`, `/sessions/{id}`, `/sessions/{id}/answers`, `/sessions/{id}/advance`를 사용합니다. 같은 namespace의 개인 목록 `/questions`는 `filter`에 `REVIEW_QUEUE`, `MASTERED`, `BOOKMARKED` 중 하나를 받습니다. 수동 등록·해제는 `/review-queue/{questionId}`와 `/bookmarks/{questionId}`의 PUT/DELETE입니다. 학생 ID는 인증 principal에서 결정하고, 교직원은 학생 학습 API에 접근할 수 없습니다. 타 학생의 세션 조회·답변·advance는 404로 거절하며 교사용 학급·명단 응답에는 개인 문제 목록·복습 완료·별표·최근 답변을 포함하지 않습니다.
 
