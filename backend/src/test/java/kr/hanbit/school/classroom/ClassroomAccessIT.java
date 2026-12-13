@@ -114,13 +114,43 @@ class ClassroomAccessIT extends ApiTestSupport {
   }
 
   @Test
+  @org.springframework.transaction.annotation.Transactional
+  void hanbitStudentCatalogListsOnlyTheThreeFirstClasses() throws Exception {
+    var hanbit = new School(School.HANBIT_ID, "한빛학교");
+    var teacher = fixtures.teacher(hanbit);
+    var verification = fixtures.classroom(hanbit, teacher, "검증용-테스트", 99);
+    fixtures.classroom(hanbit, teacher, "2", 2);
+    fixtures.classroom(hanbit, teacher, "4", 1);
+
+    var result =
+        mvc.perform(get("/api/public/schools/" + School.HANBIT_ID + "/classrooms"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.length()").value(3))
+            .andReturn();
+    var catalog = node(result);
+    for (int i = 0; i < 3; i++) {
+      var grade = String.valueOf(i + 1);
+      var classroom =
+          classes.findBySchoolIdAndGradeLabelAndClassNumber(School.HANBIT_ID, grade, 1).orElseThrow();
+      assertThat(catalog.get(i).path("id").asString()).isEqualTo(classroom.getId().toString());
+      assertThat(catalog.get(i).path("gradeLabel").asString()).isEqualTo(grade);
+      assertThat(catalog.get(i).path("classNumber").asInt()).isEqualTo(1);
+      assertThat(classroom.getJoinCode()).matches("[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{8}");
+    }
+    assertThat(classes.existsById(verification.getId())).isTrue();
+  }
+
+  @Test
   void publicCatalogContainsOnlySelectorMetadata() throws Exception {
     var school = fixtures.school("공개학교");
-    var c = fixtures.classroom(school, fixtures.teacher(school), "3학년", 1);
+    var teacher = fixtures.teacher(school);
+    var c = fixtures.classroom(school, teacher, "3학년", 1);
+    fixtures.classroom(school, teacher, "검증용-테스트", 99);
     mvc.perform(get("/api/public/schools")).andExpect(status().isOk());
     var result =
         mvc.perform(get("/api/public/schools/" + school.getId() + "/classrooms"))
             .andExpect(status().isOk())
+            .andExpect(jsonPath("$.length()").value(1))
             .andExpect(jsonPath("$[0].gradeLabel").value("3학년"))
             .andReturn();
     assertThat(result.getResponse().getContentAsString())
