@@ -47,7 +47,7 @@ export function ClassroomFields({
             <option value="">학년 선택</option>
             {grades.map((g) => (
               <option key={g} value={g}>
-                {g}
+                {/^[0-9]+$/.test(g) ? `${g}학년` : g}
               </option>
             ))}
           </select>

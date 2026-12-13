@@ -1,5 +1,5 @@
 import { it, expect } from 'vitest';
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { server, student } from '../../test/server';
@@ -18,6 +18,49 @@ async function fill() {
   await u.type(screen.getByLabelText('비밀번호'), 'Hanbit!2026');
   return u;
 }
+it('숫자 학년은 학년 단위로 표시하고 로그인에는 원래 값과 1반을 보낸다', async () => {
+  let body: unknown;
+  server.use(
+    http.get('*/api/public/schools/school-a/classrooms', () =>
+      HttpResponse.json(
+        ['1', '2', '3'].map((gradeLabel) => ({ id: gradeLabel, gradeLabel, classNumber: 1 })),
+      ),
+    ),
+    http.post('*/api/auth/students/login', async ({ request }) => {
+      body = await request.json();
+      return HttpResponse.json(student);
+    }),
+  );
+  renderPage(<StudentLoginPage />);
+  const user = userEvent.setup();
+  await user.selectOptions(
+    screen.getByLabelText('학교'),
+    await screen.findByRole('option', { name: '한빛학교' }),
+  );
+  const grade = screen.getByLabelText('학년');
+  const classroom = screen.getByLabelText('반');
+  await within(grade).findByRole('option', { name: '3학년' });
+  expect(
+    within(grade)
+      .getAllByRole('option')
+      .map((o) => o.textContent),
+  ).toEqual(['학년 선택', '1학년', '2학년', '3학년']);
+  for (const label of ['1학년', '2학년', '3학년']) {
+    await user.selectOptions(grade, label);
+    expect(classroom).toHaveValue('');
+    expect(
+      within(classroom)
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual(['반 선택', '1반']);
+    await user.selectOptions(classroom, '1');
+  }
+  await user.type(screen.getByLabelText('번호'), '1');
+  await user.type(screen.getByLabelText('비밀번호'), 'Hanbit!2026');
+  await user.click(screen.getByRole('button', { name: '로그인' }));
+  await waitFor(() => expect(body).toMatchObject({ gradeLabel: '3', classNumber: 1 }));
+});
+
 it('loginDoesNotSendClassCodeOrName', async () => {
   let body: Record<string, unknown> = {};
   server.use(
